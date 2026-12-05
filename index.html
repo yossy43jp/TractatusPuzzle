@@ -1040,7 +1040,13 @@
             function parseTerm() {
               const p = slice[idx].cell;
               idx++;
-              let node = { type: 'atom', key: `${p.subjectKey}:${p.predicateKey}`, actualTruth: p.truth };
+              // Base atom uses un-negated truth from LOGICAL_SPACE so `p` and `¬p` share the same variable key
+              const baseTruth = LOGICAL_SPACE[p.subjectKey][p.predicateKey] === 'true';
+              let node = {
+                type: 'atom',
+                key: `${p.subjectKey}:${p.predicateKey}`,
+                baseTruth
+              };
               if (p.negatedCount === 1) {
                 node = { type: 'not', child: node };
               }
@@ -1049,7 +1055,7 @@
 
             let ast = parseTerm();
             while (idx < slice.length) {
-              idx++;
+              idx++; // skip '∨'
               const right = parseTerm();
               ast = { type: 'bin', op: '∨', left: ast, right };
             }
@@ -1076,29 +1082,39 @@
       }
 
       function evalNode(node, env) {
-        if (node.type === 'atom') return env[node.key];
+        if (node.type === 'atom') return Boolean(env[node.key]);
         if (node.type === 'not') return !evalNode(node.child, env);
         if (node.type === 'bin') return evalNode(node.left, env) || evalNode(node.right, env);
         return false;
       }
 
       function collectAtoms(node, map = {}) {
-        if (node.type === 'atom') map[node.key] = node.actualTruth;
-        else if (node.type === 'not') collectAtoms(node.child, map);
-        else if (node.type === 'bin') { collectAtoms(node.left, map); collectAtoms(node.right, map); }
+        if (node.type === 'atom') {
+          map[node.key] = node.baseTruth;
+        } else if (node.type === 'not') {
+          collectAtoms(node.child, map);
+        } else if (node.type === 'bin') {
+          collectAtoms(node.left, map);
+          collectAtoms(node.right, map);
+        }
         return map;
       }
 
       function evaluateAST(ast) {
-        const atomMap = collectAtoms(ast);
-        const keys = Object.keys(atomMap);
-        const actualTruth = evalNode(ast, atomMap);
+        const actualEnv = collectAtoms(ast);
+        const keys = Object.keys(actualEnv);
+        const actualTruth = evalNode(ast, actualEnv);
         const rows = 1 << keys.length;
         let allTrue = true;
         for (let mask = 0; mask < rows; mask++) {
           const env = {};
-          keys.forEach((k, i) => { env[k] = Boolean((mask >> i) & 1); });
-          if (!evalNode(ast, env)) { allTrue = false; break; }
+          keys.forEach((k, i) => {
+            env[k] = Boolean((mask >> i) & 1);
+          });
+          if (!evalNode(ast, env)) {
+            allTrue = false;
+            break;
+          }
         }
         return {
           isTautology: allTrue && keys.length >= 1 && ast.type !== 'atom',
@@ -1124,7 +1140,7 @@
         spawnFloatingLabel(cells, `★ TAUTOLOGY +${pts}!`, '#b45309');
       }
 
-      // World block 8-cell check & 8-way cascade with sequential arrows
+      // World block 8-cell check & 8-way cascade with sequential arrows to all cleared tokens
       async function executeConsequenceCascade(worldCell, startChain = 1) {
         let chain = startChain;
         let frontier = [{ x: worldCell.x, y: worldCell.y }];
@@ -1153,9 +1169,7 @@
                     nextWaveEntries.push({
                       formula: matched,
                       fromX: sc.x,
-                      fromY: sc.y,
-                      toX: nx,
-                      toY: ny
+                      fromY: sc.y
                     });
                   }
                 }
@@ -1189,23 +1203,22 @@
             }
             clearedCount += propTokens.length;
 
-            stepArrows.push({
-              fromX: entry.fromX,
-              fromY: entry.fromY,
-              toX: entry.toX,
-              toY: entry.toY,
-              color: isTaut ? '#d97706' : '#059669',
-              progress: 0,
-              alpha: 1.0,
-              fading: false,
-              chain
-            });
-
             for (const t of f.tokens) {
               const k = `${t.x},${t.y}`;
               if (!alreadyCleared.has(k)) {
                 alreadyCleared.add(k);
                 waveCells.push({ x: t.x, y: t.y });
+                stepArrows.push({
+                  fromX: entry.fromX,
+                  fromY: entry.fromY,
+                  toX: t.x,
+                  toY: t.y,
+                  color: isTaut ? '#d97706' : '#059669',
+                  progress: 0,
+                  alpha: 1.0,
+                  fading: false,
+                  chain
+                });
               }
             }
           }
