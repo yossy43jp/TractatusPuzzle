@@ -487,7 +487,7 @@
           rulesHtml: `
             1. <b>名(ものと性質):</b> 上下隣接で1マスの要素命題へ縦圧縮（<span style="color:#125629;font-weight:bold;">緑=真</span> / <span style="color:#444;font-weight:bold;">灰=偽</span> / <span style="color:#821717;font-weight:bold;">赤=ナンセンス</span>）。<br>
             2. <b>¬反転合体:</b> <code>¬</code> と有意味命題が上下に接すると真偽が反転（横並び <code>¬</code> は不発）。<br>
-            3. <b>世界 (🍎🐕3️⃣):</b> 周囲8マスの真または横 <code>∨</code> 論理式・トートロジーを照合消去し、消えたブロックの<b>周囲8方向へ波及連鎖</b>（単独の偽は残留・世界は常時消滅）。<br>
+            3. <b>世界 (🍎🐕3️⃣):</b> 周囲8マスの真または横 <code>∨</code> 論理式・トートロジーを照合消去し、消えたブロックの<b>周囲8方向へ矢印波及連鎖</b>（単独の偽は残留・世界は常時消滅）。<br>
             4. <b>哲学者 (👓):</b> 8手周期で出現。周囲8マスのナンセンス命題と孤立演算子を一掃。
           `,
           controlsHtml: `
@@ -526,7 +526,7 @@
           rulesHtml: `
             1. <b>Names (Obj & Prop):</b> Vertical adjacency compresses into a proposition (<span style="color:#125629;font-weight:bold;">Green=True</span> / <span style="color:#444;font-weight:bold;">Gray=False</span> / <span style="color:#821717;font-weight:bold;">Red=Nonsense</span>).<br>
             2. <b>¬ Flip:</b> Vertical <code>¬</code> flips True/False (horizontal <code>¬</code> does not apply).<br>
-            3. <b>World (🍎🐕3️⃣):</b> Clears True or horizontal <code>∨</code> formulas / Tautologies in 8 surrounding cells and cascades in <b>8 directions</b>.<br>
+            3. <b>World (🍎🐕3️⃣):</b> Clears True or horizontal <code>∨</code> formulas / Tautologies in 8 surrounding cells and cascades in <b>8 directions</b> with arrows.<br>
             4. <b>Philosopher (👓):</b> Every 8th piece; clears Nonsense & isolated operators in 8 surrounding cells.
           `,
           controlsHtml: `
@@ -565,7 +565,7 @@
           rulesHtml: `
             1. <b>Namen (Geg. & Eig.):</b> Vertikale Nachbarschaft verschmilzt zu Elementarsätzen (<span style="color:#125629;font-weight:bold;">Grün=Wahr</span> / <span style="color:#444;font-weight:bold;">Grau=Falsch</span> / <span style="color:#821717;font-weight:bold;">Rot=Unsinn</span>).<br>
             2. <b>¬ Umkehr:</b> Vertikales <code>¬</code> kehrt Wahr/Falsch um (horizontales <code>¬</code> wirkt nicht).<br>
-            3. <b>Welt (🍎🐕3️⃣):</b> Löscht Wahres & horizontale <code>∨</code>-Formeln / Tautologien im 8er-Umfeld und breitet sich in <b>8 Richtungen</b> aus.<br>
+            3. <b>Welt (🍎🐕3️⃣):</b> Löscht Wahres & horizontale <code>∨</code>-Formeln / Tautologien im 8er-Umfeld und breitet sich mit Pfeilen in <b>8 Richtungen</b> aus.<br>
             4. <b>Philosoph (👓):</b> Alle 8 Züge; entfernt Unsinn & isolierte Operatoren im 8er-Umfeld.
           `,
           controlsHtml: `
@@ -615,10 +615,12 @@
 
       // エフェクト状態
       let highlightCells = [];
+      let cascadeArrows = [];
       let flashAlpha = 0;
       let flashColor = '#ffd700';
       let shakeTime = 0;
       let particles = [];
+      let floatingLabels = [];
 
       // --- Web Audio API サウンドエンジン ---
       const SoundEngine = {
@@ -681,7 +683,7 @@
         },
         playTautology() {
           const chord = [523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98];
-          chord.forEach((f, i) => this.playTone(f, 0.28, 'sine', 0.12, i * 0.045));
+          chord.forEach((f, i) => this.playTone(f, 0.30, 'sine', 0.13, i * 0.045));
         },
         playPhilosopher() {
           this.playTone(620, 0.12, 'sine', 0.09);
@@ -743,18 +745,32 @@
         for (const c of cells) {
           const cx = (c.x + 0.5) * CELL;
           const cy = (c.y + 0.5) * CELL;
-          for (let i = 0; i < 10; i++) {
-            const ang = (Math.PI * 2 * i) / 10 + Math.random() * 0.3;
-            const spd = 1.6 + Math.random() * 3.2;
+          for (let i = 0; i < 12; i++) {
+            const ang = (Math.PI * 2 * i) / 12 + Math.random() * 0.3;
+            const spd = 1.6 + Math.random() * 3.4;
             particles.push({
               x: cx, y: cy,
               vx: Math.cos(ang) * spd,
               vy: Math.sin(ang) * spd,
-              life: 24,
+              life: 26,
               color: palette[i % palette.length]
             });
           }
         }
+      }
+
+      function spawnFloatingLabel(cells, text, color = '#d97706') {
+        if (!cells || cells.length === 0) return;
+        const avgX = cells.reduce((s, c) => s + c.x, 0) / cells.length;
+        const avgY = cells.reduce((s, c) => s + c.y, 0) / cells.length;
+        floatingLabels.push({
+          x: (avgX + 0.5) * CELL,
+          y: (avgY + 0.2) * CELL,
+          vy: -0.65,
+          life: 44,
+          text,
+          color
+        });
       }
 
       // --- ツモ生成（ものと性質セット強化・演算子+10%・世界5手天井・哲学者8回周期） ---
@@ -865,7 +881,9 @@
         spawnCounter = 0;
         handsSinceWorld = 0;
         highlightCells = [];
+        cascadeArrows = [];
         particles = [];
+        floatingLabels = [];
         uiLog.innerHTML = '';
         overlay.classList.add('hidden');
 
@@ -1078,22 +1096,23 @@
         return f.evalResult.isTautology || f.evalResult.actualTruth;
       }
 
-      function triggerTautologyCelebration(cells) {
+      function triggerTautologyCelebration(cells, pts) {
         flashColor = '#ffd700';
-        flashAlpha = 0.6;
-        shakeTime = 18;
+        flashAlpha = 0.65;
+        shakeTime = 20;
         SoundEngine.playTautology();
         spawnWaveParticles(cells, ['#ffd700', '#ff6b6b', '#4ecdc4', '#a78bfa']);
+        spawnFloatingLabel(cells, `★ TAUTOLOGY +${pts}!`, '#b45309');
       }
 
-      // 世界ブロックの周囲8マス照合 ＆ 8方向隣接波及連鎖
+      // 世界ブロックの周囲8マス照合 ＆ 8方向隣接波及連鎖（波及方向を示す矢印アニメーション付き）
       async function executeConsequenceCascade(worldCell, startChain = 1) {
         let chain = startChain;
         let frontier = [{ x: worldCell.x, y: worldCell.y }];
         const alreadyCleared = new Set([`${worldCell.x},${worldCell.y}`]);
 
         while (frontier.length > 0) {
-          const nextWaveFormulas = [];
+          const nextWaveEntries = [];
           const visitedFormulaKeys = new Set();
 
           for (const sc of frontier) {
@@ -1112,32 +1131,55 @@
                   const fKey = `${matched.y}:${matched.startX}-${matched.endX}`;
                   if (!visitedFormulaKeys.has(fKey)) {
                     visitedFormulaKeys.add(fKey);
-                    nextWaveFormulas.push(matched);
+                    nextWaveEntries.push({
+                      formula: matched,
+                      fromX: sc.x,
+                      fromY: sc.y,
+                      toX: nx,
+                      toY: ny
+                    });
                   }
                 }
               }
             }
           }
 
-          if (nextWaveFormulas.length === 0) break;
+          if (nextWaveEntries.length === 0) break;
 
           const waveCells = [];
+          const stepArrows = [];
           let hasTautology = false;
+          let wavePtsTotal = 0;
 
-          for (const f of nextWaveFormulas) {
+          for (const entry of nextWaveEntries) {
+            const f = entry.formula;
             const propTokens = f.tokens.filter(t => t.cell.kind === 'prop');
+            const isTaut = f.evalResult.isTautology;
 
-            if (f.evalResult.isTautology) {
+            if (isTaut) {
               hasTautology = true;
               const pts = 1500 * propTokens.length * chain + 2000;
               score += pts;
+              wavePtsTotal += pts;
               addLog(`★ ${I18N[lang].tautology} (${chain}x) +${pts}`);
             } else {
               const pts = 200 * propTokens.length * chain;
               score += pts;
+              wavePtsTotal += pts;
               addLog(`✔ ${I18N[lang].worldTrigger} (${chain}x) +${pts}`);
             }
             clearedCount += propTokens.length;
+
+            // 波及元セル(fromX, fromY)から被波及セル(toX, toY)への矢印を生成
+            stepArrows.push({
+              fromX: entry.fromX,
+              fromY: entry.fromY,
+              toX: entry.toX,
+              toY: entry.toY,
+              color: isTaut ? '#d97706' : '#059669',
+              progress: 0,
+              chain
+            });
 
             for (const t of f.tokens) {
               const k = `${t.x},${t.y}`;
@@ -1150,22 +1192,34 @@
 
           if (waveCells.length === 0) break;
 
+          // 矢印が波及元から波及先へ順番に伸びるアニメーション
+          cascadeArrows = stepArrows;
           highlightCells = waveCells.map(c => ({ ...c, color: hasTautology ? '#d97706' : '#1e7e3e' }));
+
           if (hasTautology) {
-            triggerTautologyCelebration(waveCells);
+            triggerTautologyCelebration(waveCells, wavePtsTotal);
           } else {
             flashColor = '#34d399';
             flashAlpha = Math.min(0.32, 0.14 + chain * 0.04);
             spawnWaveParticles(waveCells);
+            spawnFloatingLabel(waveCells, `${chain}連鎖 +${wavePtsTotal}`, '#065f46');
             SoundEngine.playChain(chain);
           }
           updateUI();
-          await sleep(260);
+
+          const arrowFrames = 10;
+          for (let frame = 1; frame <= arrowFrames; frame++) {
+            const p = frame / arrowFrames;
+            cascadeArrows.forEach(a => { a.progress = p; });
+            await sleep(28);
+          }
+          await sleep(110);
 
           for (const c of waveCells) {
             grid[c.y][c.x] = null;
           }
           highlightCells = [];
+          cascadeArrows = [];
           frontier = waveCells;
           chain++;
         }
@@ -1179,11 +1233,13 @@
         while (loopActive) {
           loopActive = false;
 
+          // 1. 重力落下
           if (applyGravity()) {
             loopActive = true;
             await sleep(110);
           }
 
+          // 2. 縦合体（名+名 / ¬反転）
           const merged = combineVerticalOnce();
           if (merged.length > 0) {
             highlightCells = merged.map(c => ({ ...c, color: '#2563eb' }));
@@ -1194,12 +1250,14 @@
             continue;
           }
 
+          // 3. 哲学者ブロック (👓) 処理：周囲8マスのナンセンス命題と孤立演算子を一掃
           let philFound = false;
           for (let y = 0; y < ROWS; y++) {
             for (let x = 0; x < COLS; x++) {
               if (grid[y][x] && grid[y][x].kind === 'philosopher') {
                 philFound = true;
                 const targets = [{ x, y }];
+                const philArrows = [];
                 for (let dy = -1; dy <= 1; dy++) {
                   for (let dx = -1; dx <= 1; dx++) {
                     if (dx === 0 && dy === 0) continue;
@@ -1209,19 +1267,25 @@
                     if (!c) continue;
                     if (c.kind === 'prop' && c.status === 'nonsense') {
                       targets.push({ x: nx, y: ny });
+                      philArrows.push({ fromX: x, fromY: y, toX: nx, toY: ny, color: '#7c3aed', progress: 1, chain: 0 });
                     } else if (c.kind === 'operator') {
                       const rowFs = parseRowFormulas(ny);
                       const inFormula = rowFs.some(f => nx >= f.startX && nx <= f.endX && f.tokens.length >= 2);
-                      if (!inFormula) targets.push({ x: nx, y: ny });
+                      if (!inFormula) {
+                        targets.push({ x: nx, y: ny });
+                        philArrows.push({ fromX: x, fromY: y, toX: nx, toY: ny, color: '#7c3aed', progress: 1, chain: 0 });
+                      }
                     }
                   }
                 }
                 highlightCells = targets.map(c => ({ ...c, color: '#7c3aed' }));
+                cascadeArrows = philArrows;
                 spawnWaveParticles(targets, ['#a855f7', '#d8b4fe']);
                 SoundEngine.playPhilosopher();
-                await sleep(220);
+                await sleep(230);
                 for (const t of targets) grid[t.y][t.x] = null;
                 highlightCells = [];
+                cascadeArrows = [];
                 if (targets.length > 1) {
                   const pts = (targets.length - 1) * 150;
                   score += pts;
@@ -1235,6 +1299,7 @@
           }
           if (philFound) continue;
 
+          // 4. 世界ブロック (🍎🐕3️⃣) 処理：周囲8マス照合＋8方向矢印波及連鎖＋常時消滅
           let worldFound = false;
           for (let y = 0; y < ROWS; y++) {
             for (let x = 0; x < COLS; x++) {
@@ -1490,6 +1555,56 @@
         targetCtx.restore();
       }
 
+      function drawArrow(targetCtx, arrow) {
+        const x1 = (arrow.fromX + 0.5) * CELL;
+        const y1 = (arrow.fromY + 0.5) * CELL;
+        const targetX = (arrow.toX + 0.5) * CELL;
+        const targetY = (arrow.toY + 0.5) * CELL;
+        const p = Math.max(0.05, Math.min(1, arrow.progress));
+
+        const x2 = x1 + (targetX - x1) * p;
+        const y2 = y1 + (targetY - y1) * p;
+        const angle = Math.atan2(targetY - y1, targetX - x1);
+        const headLen = Math.max(9, CELL * 0.24);
+
+        targetCtx.save();
+        targetCtx.strokeStyle = '#ffffff';
+        targetCtx.lineWidth = 6;
+        targetCtx.lineCap = 'round';
+        targetCtx.beginPath();
+        targetCtx.moveTo(x1, y1);
+        targetCtx.lineTo(x2, y2);
+        targetCtx.stroke();
+
+        targetCtx.strokeStyle = arrow.color;
+        targetCtx.fillStyle = arrow.color;
+        targetCtx.lineWidth = 3.5;
+        targetCtx.beginPath();
+        targetCtx.moveTo(x1, y1);
+        targetCtx.lineTo(x2, y2);
+        targetCtx.stroke();
+
+        // 起点ドット
+        targetCtx.beginPath();
+        targetCtx.arc(x1, y1, 4, 0, Math.PI * 2);
+        targetCtx.fill();
+
+        // 矢頭（アローヘッド）
+        targetCtx.beginPath();
+        targetCtx.moveTo(x2, y2);
+        targetCtx.lineTo(
+          x2 - headLen * Math.cos(angle - Math.PI / 6),
+          y2 - headLen * Math.sin(angle - Math.PI / 6)
+        );
+        targetCtx.lineTo(
+          x2 - headLen * Math.cos(angle + Math.PI / 6),
+          y2 - headLen * Math.sin(angle + Math.PI / 6)
+        );
+        targetCtx.closePath();
+        targetCtx.fill();
+        targetCtx.restore();
+      }
+
       function drawMiniPiece(miniCtx, canvasW, canvasH, piece) {
         miniCtx.clearRect(0, 0, canvasW, canvasH);
         if (!piece) return;
@@ -1503,8 +1618,8 @@
         ctx.save();
         if (shakeTime > 0) {
           shakeTime--;
-          const dx = (Math.random() - 0.5) * 8;
-          const dy = (Math.random() - 0.5) * 8;
+          const dx = (Math.random() - 0.5) * 9;
+          const dy = (Math.random() - 0.5) * 9;
           ctx.translate(dx, dy);
         }
 
@@ -1552,13 +1667,18 @@
         for (const hc of highlightCells) {
           ctx.save();
           ctx.fillStyle = hc.color;
-          ctx.globalAlpha = 0.26;
+          ctx.globalAlpha = 0.28;
           ctx.fillRect(hc.x * CELL + 2, hc.y * CELL + 2, CELL - 4, CELL - 4);
           ctx.globalAlpha = 1.0;
           ctx.strokeStyle = hc.color;
           ctx.lineWidth = 3.5;
           ctx.strokeRect(hc.x * CELL + 2, hc.y * CELL + 2, CELL - 4, CELL - 4);
           ctx.restore();
+        }
+
+        // 連鎖波及の方向を示す矢印を描画
+        for (const arrow of cascadeArrows) {
+          drawArrow(ctx, arrow);
         }
 
         if (activePiece && !isGameOver && !isAnimating) {
@@ -1597,11 +1717,28 @@
           if (p.life <= 0) particles.splice(i, 1);
         }
 
+        for (let i = floatingLabels.length - 1; i >= 0; i--) {
+          const fl = floatingLabels[i];
+          fl.y += fl.vy;
+          fl.life--;
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, fl.life / 15);
+          ctx.font = `bold ${Math.max(11, Math.floor(CELL * 0.28))}px monospace`;
+          ctx.textAlign = 'center';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 3;
+          ctx.strokeText(fl.text, fl.x, fl.y);
+          ctx.fillStyle = fl.color;
+          ctx.fillText(fl.text, fl.x, fl.y);
+          ctx.restore();
+          if (fl.life <= 0) floatingLabels.splice(i, 1);
+        }
+
         if (flashAlpha > 0) {
           ctx.fillStyle = flashColor;
           ctx.globalAlpha = flashAlpha;
           ctx.fillRect(0, 0, boardCanvas.width, boardCanvas.height);
-          flashAlpha = Math.max(0, flashAlpha - 0.032);
+          flashAlpha = Math.max(0, flashAlpha - 0.03);
         }
 
         ctx.restore();
