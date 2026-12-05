@@ -478,6 +478,7 @@
           matrixTitle: '論理空間 (3×3: 真3 偽4 ナンセンス2)',
           objHeader: '対象＼性質',
           subjects: { apple: 'リンゴ', dog: 'ポチ', three: '3' },
+          subjectIcons: { apple: '🍎', dog: '🐕', three: '3️⃣' },
           predicates: { red: '赤い', big: '大きい', prime: '素数である' },
           primeLines: ['素数', 'である'],
           propCard: (s, p) => [`${s}は`, p],
@@ -517,6 +518,7 @@
           matrixTitle: 'Logical Space (3×3: T3 F4 N2)',
           objHeader: 'Obj \\ Prop',
           subjects: { apple: 'Apple', dog: 'Fido', three: '3' },
+          subjectIcons: { apple: '🍎', dog: '🐕', three: '3️⃣' },
           predicates: { red: 'is red', big: 'is big', prime: 'is prime' },
           primeLines: ['is', 'prime'],
           propCard: (s, p) => [s, p],
@@ -556,6 +558,7 @@
           matrixTitle: 'Logischer Raum (3×3: W3 F4 U2)',
           objHeader: 'Geg. \\ Eig.',
           subjects: { apple: 'Apfel', dog: 'Bello', three: '3' },
+          subjectIcons: { apple: '🍎', dog: '🐕', three: '3️⃣' },
           predicates: { red: 'ist rot', big: 'ist groß', prime: 'ist prim' },
           primeLines: ['ist', 'prim'],
           propCard: (s, p) => [s, p],
@@ -1470,15 +1473,23 @@
 
           const sLabel = t.subjects[block.subjectKey];
           const pLabel = t.predicates[block.predicateKey];
+          const sIcon = t.subjectIcons ? t.subjectIcons[block.subjectKey] : '';
           const [raw1, line2] = t.propCard(sLabel, pLabel);
           const line1 = block.negatedCount === 1 ? `¬${raw1}` : raw1;
 
+          if (sIcon) {
+            targetCtx.fillStyle = textCol;
+            targetCtx.textAlign = 'left';
+            targetCtx.font = `${Math.max(8, Math.floor(size * 0.19))}px sans-serif`;
+            targetCtx.fillText(sIcon, px + pad + 2, py + size * 0.24);
+          }
+
           targetCtx.fillStyle = textCol;
           targetCtx.textAlign = 'center';
+          targetCtx.font = `bold ${Math.max(8, Math.floor(size * 0.20))}px monospace`;
+          targetCtx.fillText(line1, px + size / 2 + (sIcon ? size * 0.06 : 0), py + size * 0.46);
           targetCtx.font = `bold ${Math.max(8, Math.floor(size * 0.21))}px monospace`;
-          targetCtx.fillText(line1, px + size / 2, py + size * 0.42);
-          targetCtx.font = `bold ${Math.max(8, Math.floor(size * 0.22))}px monospace`;
-          targetCtx.fillText(line2, px + size / 2, py + size * 0.74);
+          targetCtx.fillText(line2, px + size / 2, py + size * 0.76);
 
           targetCtx.fillStyle = border;
           targetCtx.font = `bold ${Math.max(7, Math.floor(size * 0.16))}px monospace`;
@@ -1546,10 +1557,22 @@
             targetCtx.font = `bold ${Math.max(8, Math.floor(size * 0.22))}px monospace`;
             targetCtx.fillText(l1, px + size / 2, py + size * 0.42);
             targetCtx.fillText(l2, px + size / 2, py + size * 0.72);
+          } else if (isSubj) {
+            const icon = t.subjectIcons ? t.subjectIcons[block.key] : '';
+            const label = t.subjects[block.key];
+            if (icon) {
+              targetCtx.font = `${Math.max(11, Math.floor(size * 0.28))}px sans-serif`;
+              targetCtx.fillText(icon, px + size / 2, py + size * 0.43);
+              targetCtx.font = `bold ${Math.max(8, Math.floor(size * 0.21))}px monospace`;
+              targetCtx.fillText(label, px + size / 2, py + size * 0.76);
+            } else {
+              targetCtx.font = `bold ${Math.max(9, Math.floor(size * 0.24))}px monospace`;
+              targetCtx.fillText(label, px + size / 2, py + size * 0.56);
+            }
           } else {
-            const label = isSubj ? t.subjects[block.key] : t.predicates[block.key];
+            const label = t.predicates[block.key];
             targetCtx.font = `bold ${Math.max(9, Math.floor(size * 0.24))}px monospace`;
-            targetCtx.fillText(label, px + size / 2, py + size * 0.54);
+            targetCtx.fillText(label, px + size / 2, py + size * 0.56);
           }
 
           targetCtx.fillStyle = '#777';
@@ -1778,6 +1801,7 @@
         const t = I18N[lang];
         const el = document.getElementById(containerId);
         if (!el) return;
+        const ic = t.subjectIcons || { apple: '🍎', dog: '🐕', three: '3️⃣' };
         el.innerHTML = `
           <table class="matrix-table">
             <thead>
@@ -1790,22 +1814,22 @@
             </thead>
             <tbody>
               <tr>
-                <th>${t.subjects.apple}</th>
-                <td class="m-true">${t.truthLabels.true}</td>
-                <td class="m-false">${t.truthLabels.false}</td>
-                <td class="m-none">${t.truthLabels.nonsense}</td>
+                <th>${ic.apple} ${t.subjects.apple}</th>
+                <td class="cell-true">${t.truthLabels.true}</td>
+                <td class="cell-false">${t.truthLabels.false}</td>
+                <td class="cell-nonsense">${t.truthLabels.nonsense}</td>
               </tr>
               <tr>
-                <th>${t.subjects.dog}</th>
-                <td class="m-false">${t.truthLabels.false}</td>
-                <td class="m-true">${t.truthLabels.true}</td>
-                <td class="m-none">${t.truthLabels.nonsense}</td>
+                <th>${ic.dog} ${t.subjects.dog}</th>
+                <td class="cell-false">${t.truthLabels.false}</td>
+                <td class="cell-true">${t.truthLabels.true}</td>
+                <td class="cell-nonsense">${t.truthLabels.nonsense}</td>
               </tr>
               <tr>
-                <th>${t.subjects.three}</th>
-                <td class="m-none">${t.truthLabels.nonsense}</td>
-                <td class="m-false">${t.truthLabels.false}</td>
-                <td class="m-true">${t.truthLabels.true}</td>
+                <th>${ic.three} ${t.subjects.three}</th>
+                <td class="cell-nonsense">${t.truthLabels.nonsense}</td>
+                <td class="cell-false">${t.truthLabels.false}</td>
+                <td class="cell-true">${t.truthLabels.true}</td>
               </tr>
             </tbody>
           </table>
