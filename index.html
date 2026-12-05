@@ -475,7 +475,7 @@
           rulesHtml: `
             1. <b>名(ものと性質):</b> 上下隣接で1マスの要素命題へ縦圧縮（<span style="color:#125629;font-weight:bold;">緑=真</span> / <span style="color:#444;font-weight:bold;">灰=偽</span> / <span style="color:#821717;font-weight:bold;">赤=ナンセンス</span>）。<br>
             2. <b>¬反転合体:</b> <code>¬</code> と有意味命題が上下に接すると真偽が反転。<br>
-            3. <b>世界 (🍎🐕3️⃣):</b> 周囲8マスの真またはトートロジー（<code>p ∨ ¬p</code> 等）を照合消去し、8方向隣接波及連鎖を発動（常時消滅）。<br>
+            3. <b>世界 (🍎🐕3️⃣):</b> 周囲8マスの真またはトートロジー（<code>p ∨ ¬p</code> 等）を照合消去（論理式消去時は8方向へ帰結波及・常時消滅）。<br>
             4. <b>哲学者 (👓):</b> 8手周期で出現。周囲8マスのナンセンス命題と孤立演算子を一掃。
           `,
           controlsHtml: `
@@ -584,7 +584,6 @@
       ];
 
       let lang = 'ja';
-      // 初回ロード時から8x12の空配列として初期化（TypeError防止）
       let grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
       let activePiece = null;
       let nextQueue = [];
@@ -931,33 +930,43 @@
         return merged;
       }
 
+      // 横方向論理式パーサ（同一行内のすべての独立した命題・論理式を漏れなく抽出）
       function parseRowFormulas(y) {
         if (!grid[y]) return [];
         const formulas = [];
         let x = 0;
+
         while (x < COLS) {
           const cell = grid[y][x];
           const isValidProp = cell && cell.kind === 'prop' && cell.status !== 'nonsense';
           const isNeg = cell && cell.kind === 'operator' && cell.value === '¬';
-          if (!isValidProp && !isNeg) { x++; continue; }
 
-          const tokens = [];
-          while (x < COLS) {
-            const c = grid[y][x];
-            if (!c) break;
-            if ((c.kind === 'prop' && c.status !== 'nonsense') || c.kind === 'operator') {
-              tokens.push({ x, y, cell: c });
-              x++;
-            } else break;
+          if (!isValidProp && !isNeg) {
+            x++;
+            continue;
           }
 
-          for (let end = tokens.length; end >= 1; end--) {
-            const slice = tokens.slice(0, end);
+          // x から右へ最長の有効論理式を試行する
+          let matched = null;
+          for (let end = COLS; end > x; end--) {
+            const slice = [];
+            let validChars = true;
+            for (let k = x; k < end; k++) {
+              const c = grid[y][k];
+              if (!c || !((c.kind === 'prop' && c.status !== 'nonsense') || c.kind === 'operator')) {
+                validChars = false;
+                break;
+              }
+              slice.push({ x: k, y, cell: c });
+            }
+            if (!validChars || slice.length === 0) continue;
+
             let idx = 0;
             function parseTerm() {
               let negs = 0;
               while (idx < slice.length && slice[idx].cell.kind === 'operator' && slice[idx].cell.value === '¬') {
-                negs++; idx++;
+                negs++;
+                idx++;
               }
               if (idx >= slice.length || slice[idx].cell.kind !== 'prop') return null;
               const p = slice[idx].cell;
@@ -966,27 +975,43 @@
               for (let i = 0; i < negs; i++) node = { type: 'not', child: node };
               return node;
             }
+
             const left = parseTerm();
             if (!left) continue;
-            let ast = left, ok = true;
+            let ast = left;
+            let ok = true;
             while (idx < slice.length) {
-              if (slice[idx].cell.kind !== 'operator' || slice[idx].cell.value !== '∨') { ok = false; break; }
+              if (slice[idx].cell.kind !== 'operator' || slice[idx].cell.value !== '∨') {
+                ok = false;
+                break;
+              }
               idx++;
               const right = parseTerm();
-              if (!right) { ok = false; break; }
+              if (!right) {
+                ok = false;
+                break;
+              }
               ast = { type: 'bin', op: '∨', left: ast, right };
             }
+
             if (ok && idx === slice.length) {
               const evalResult = evaluateAST(ast);
-              formulas.push({
+              matched = {
                 y,
                 startX: slice[0].x,
                 endX: slice[slice.length - 1].x,
                 tokens: slice,
                 evalResult
-              });
+              };
               break;
             }
+          }
+
+          if (matched) {
+            formulas.push(matched);
+            x = matched.endX + 1; // 消費した式の次のマスから引き続き同じ行を走査
+          } else {
+            x++;
           }
         }
         return formulas;
@@ -1050,10 +1075,12 @@
         }
       }
 
-      async function executeConsequenceCascade(seedCells, startChain = 1) {
+      // 世界ブロックの周囲8マス照合 ＆ 複合論理式消去時の8方向隣接帰結波及連鎖
+      async function executeConsequenceCascade(worldCell, startChain = 1) {
         let chain = startChain;
-        let frontier = [...seedCells];
-        const alreadyCleared = new Set(seedCells.map(c => `${c.x},${c.y}`));
+        // 第1波は世界ブロックの座標から周囲8マスを照合
+        let frontier = [{ x: worldCell.x, y: worldCell.y, isWorldOrigin: true }];
+        const alreadyCleared = new Set([`${worldCell.x},${worldCell.y}`]);
 
         while (frontier.length > 0) {
           const nextWaveFormulas = [];
@@ -1068,15 +1095,14 @@
                 if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) continue;
                 const cell = grid[ny][nx];
                 if (!cell) continue;
-                if (cell.kind === 'prop' && cell.status === 'false') {
-                  const rowFs = parseRowFormulas(ny);
-                  const f = rowFs.find(item => nx >= item.startX && nx <= item.endX);
-                  if (!f || !isFormulaClearable(f)) continue;
-                }
 
                 const rowFs = parseRowFormulas(ny);
                 const matched = rowFs.find(f => nx >= f.startX && nx <= f.endX);
                 if (matched && isFormulaClearable(matched)) {
+                  // 世界ブロック直後の第1波は単独の「真」命題も複合論理式もすべて消去。
+                  // 第2波以降は「複合論理式（トークン数2以上）」が消えた場合のみ周囲へ論理的帰結が波及する。
+                  if (!sc.isWorldOrigin && matched.tokens.length < 2) continue;
+
                   const fKey = `${matched.y}:${matched.startX}-${matched.endX}`;
                   if (!visitedFormulaKeys.has(fKey)) {
                     visitedFormulaKeys.add(fKey);
@@ -1090,10 +1116,13 @@
           if (nextWaveFormulas.length === 0) break;
 
           const waveCells = [];
+          const nextCascadeSeeds = [];
           let hasTautology = false;
 
           for (const f of nextWaveFormulas) {
             const propTokens = f.tokens.filter(t => t.cell.kind === 'prop');
+            const isCompound = f.tokens.length >= 2;
+
             if (f.evalResult.isTautology) {
               hasTautology = true;
               const pts = 1500 * propTokens.length * chain + 2000;
@@ -1111,6 +1140,9 @@
               if (!alreadyCleared.has(k)) {
                 alreadyCleared.add(k);
                 waveCells.push({ x: t.x, y: t.y });
+                if (isCompound) {
+                  nextCascadeSeeds.push({ x: t.x, y: t.y, isWorldOrigin: false });
+                }
               }
             }
           }
@@ -1127,7 +1159,7 @@
             grid[c.y][c.x] = null;
           }
           highlightCells = [];
-          frontier = waveCells;
+          frontier = nextCascadeSeeds;
           chain++;
         }
       }
@@ -1203,7 +1235,7 @@
                 await sleep(150);
                 grid[y][x] = null;
                 highlightCells = [];
-                await executeConsequenceCascade([{ x, y }], cascadeChain);
+                await executeConsequenceCascade({ x, y }, cascadeChain);
                 cascadeChain++;
                 loopActive = true;
                 break;
@@ -1519,7 +1551,22 @@
           while (isValidPosition(activePiece, activePiece.x, ghostY + 1, activePiece.dir)) ghostY++;
           const ghostPiece = { ...activePiece, y: ghostY };
           for (const c of getPieceCells(ghostPiece)) {
-            if (c.y >= 0) drawBlock(ctx, c.x, c.y, CELL, c.block, true);
+            if (c.y >= 0) {
+              drawBlock(ctx, c.x, c.y, CELL, c.block, true);
+              // 世界ブロックのゴースト時は周囲8マス発動範囲ガイドを表示
+              if (c.block.kind === 'world') {
+                ctx.save();
+                ctx.strokeStyle = 'rgba(30, 126, 62, 0.45)';
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([3, 3]);
+                const gx0 = Math.max(0, c.x - 1) * CELL + 2;
+                const gy0 = Math.max(0, c.y - 1) * CELL + 2;
+                const gx1 = Math.min(COLS, c.x + 2) * CELL - 2;
+                const gy1 = Math.min(ROWS, c.y + 2) * CELL - 2;
+                ctx.strokeRect(gx0, gy0, gx1 - gx0, gy1 - gy0);
+                ctx.restore();
+              }
+            }
           }
           for (const c of getPieceCells(activePiece)) {
             if (c.y >= 0) drawBlock(ctx, c.x, c.y, CELL, c.block, false);
