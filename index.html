@@ -474,8 +474,8 @@
           tags: { subj: '名', pred: '名', world: '世界', phil: '哲学者' },
           rulesHtml: `
             1. <b>名(ものと性質):</b> 上下隣接で1マスの要素命題へ縦圧縮（<span style="color:#125629;font-weight:bold;">緑=真</span> / <span style="color:#444;font-weight:bold;">灰=偽</span> / <span style="color:#821717;font-weight:bold;">赤=ナンセンス</span>）。<br>
-            2. <b>¬反転合体:</b> <code>¬</code> と有意味命題が上下に接すると真偽が反転。<br>
-            3. <b>世界 (🍎🐕3️⃣):</b> 周囲8マスの真またはトートロジー（<code>p ∨ ¬p</code> 等）を照合消去（論理式消去時は8方向へ帰結波及・常時消滅）。<br>
+            2. <b>¬反転合体:</b> <code>¬</code> と有意味命題が上下に接すると真偽が反転（横並びの <code>¬</code> は不発）。<br>
+            3. <b>世界 (🍎🐕3️⃣):</b> 周囲8マスの真または横 <code>∨</code> 論理式・トートロジーを照合消去（論理式消去時は8方向へ帰結波及・常時消滅）。<br>
             4. <b>哲学者 (👓):</b> 8手周期で出現。周囲8マスのナンセンス命題と孤立演算子を一掃。
           `,
           controlsHtml: `
@@ -513,8 +513,8 @@
           tags: { subj: 'Name', pred: 'Name', world: 'World', phil: 'Philos.' },
           rulesHtml: `
             1. <b>Names (Obj & Prop):</b> Vertical adjacency compresses into a proposition (<span style="color:#125629;font-weight:bold;">Green=True</span> / <span style="color:#444;font-weight:bold;">Gray=False</span> / <span style="color:#821717;font-weight:bold;">Red=Nonsense</span>).<br>
-            2. <b>¬ Flip:</b> Vertical <code>¬</code> flips True/False.<br>
-            3. <b>World (🍎🐕3️⃣):</b> Evaluates 8 surrounding cells; clears True or Tautologies (<code>p ∨ ¬p</code>) with 8-way cascading waves.<br>
+            2. <b>¬ Flip:</b> Vertical <code>¬</code> flips True/False (horizontal <code>¬</code> does not apply).<br>
+            3. <b>World (🍎🐕3️⃣):</b> Evaluates 8 surrounding cells; clears True or horizontal <code>∨</code> formulas / Tautologies with 8-way cascading waves.<br>
             4. <b>Philosopher (👓):</b> Every 8th piece; clears Nonsense & isolated operators in 8 surrounding cells.
           `,
           controlsHtml: `
@@ -552,8 +552,8 @@
           tags: { subj: 'Name', pred: 'Name', world: 'Welt', phil: 'Philos.' },
           rulesHtml: `
             1. <b>Namen (Geg. & Eig.):</b> Vertikale Nachbarschaft verschmilzt zu Elementarsätzen (<span style="color:#125629;font-weight:bold;">Grün=Wahr</span> / <span style="color:#444;font-weight:bold;">Grau=Falsch</span> / <span style="color:#821717;font-weight:bold;">Rot=Unsinn</span>).<br>
-            2. <b>¬ Umkehr:</b> Vertikales <code>¬</code> kehrt Wahr/Falsch um.<br>
-            3. <b>Welt (🍎🐕3️⃣):</b> Prüft 8 Nachbarfelder; löscht Wahres & Tautologien (<code>p ∨ ¬p</code>) in 8-Richtungs-Ketten.<br>
+            2. <b>¬ Umkehr:</b> Vertikales <code>¬</code> kehrt Wahr/Falsch um (horizontales <code>¬</code> wirkt nicht).<br>
+            3. <b>Welt (🍎🐕3️⃣):</b> Prüft 8 Nachbarfelder; löscht Wahres & horizontale <code>∨</code>-Formeln / Tautologien in 8-Richtungs-Ketten.<br>
             4. <b>Philosoph (👓):</b> Alle 8 Züge; entfernt Unsinn & isolierte Operatoren im 8er-Umfeld.
           `,
           controlsHtml: `
@@ -889,6 +889,7 @@
             const top = grid[y - 1][x];
             if (!bottom || !top) continue;
 
+            // 1. 名(ものと性質)の上下合体
             let sKey = null, pKey = null;
             if (bottom.kind === 'subject' && top.kind === 'predicate') {
               sKey = bottom.key; pKey = top.key;
@@ -910,6 +911,7 @@
               break;
             }
 
+            // 2. ¬ と有意味命題（真・偽）の上下双方向合体による反転（縦方向のみ有効）
             let propCell = null;
             if (top.kind === 'operator' && top.value === '¬' && bottom.kind === 'prop' && bottom.status !== 'nonsense') {
               propCell = { ...bottom };
@@ -919,6 +921,7 @@
             if (propCell) {
               propCell.truth = !propCell.truth;
               propCell.status = propCell.truth ? 'true' : 'false';
+              propCell.negatedCount = ((propCell.negatedCount || 0) + 1) % 2;
               grid[y][x] = propCell;
               grid[y - 1][x] = null;
               SoundEngine.playMerge(propCell.status);
@@ -930,7 +933,7 @@
         return merged;
       }
 
-      // 横方向論理式パーサ（同一行内のすべての独立した命題・論理式を漏れなく抽出）
+      // 横方向論理式パーサ（∨ のみ評価。横並びの ¬ は作用させず不発とする）
       function parseRowFormulas(y) {
         if (!grid[y]) return [];
         const formulas = [];
@@ -939,21 +942,22 @@
         while (x < COLS) {
           const cell = grid[y][x];
           const isValidProp = cell && cell.kind === 'prop' && cell.status !== 'nonsense';
-          const isNeg = cell && cell.kind === 'operator' && cell.value === '¬';
 
-          if (!isValidProp && !isNeg) {
+          if (!isValidProp) {
             x++;
             continue;
           }
 
-          // x から右へ最長の有効論理式を試行する
+          // x から右へ最長の有効論理式 (Prop (∨ Prop)*) を試行する
           let matched = null;
           for (let end = COLS; end > x; end--) {
             const slice = [];
             let validChars = true;
             for (let k = x; k < end; k++) {
               const c = grid[y][k];
-              if (!c || !((c.kind === 'prop' && c.status !== 'nonsense') || c.kind === 'operator')) {
+              const okProp = c && c.kind === 'prop' && c.status !== 'nonsense';
+              const okOr = c && c.kind === 'operator' && c.value === '∨';
+              if (!okProp && !okOr) {
                 validChars = false;
                 break;
               }
@@ -961,55 +965,47 @@
             }
             if (!validChars || slice.length === 0) continue;
 
+            // 奇数番目(0,2,4...)がProp、偶数番目(1,3,5...)が∨ であれば有効な選言式
+            if (slice.length % 2 === 0) continue;
+            let okSyntax = true;
+            for (let i = 0; i < slice.length; i++) {
+              if (i % 2 === 0 && slice[i].cell.kind !== 'prop') { okSyntax = false; break; }
+              if (i % 2 === 1 && !(slice[i].cell.kind === 'operator' && slice[i].cell.value === '∨')) { okSyntax = false; break; }
+            }
+            if (!okSyntax) continue;
+
             let idx = 0;
             function parseTerm() {
-              let negs = 0;
-              while (idx < slice.length && slice[idx].cell.kind === 'operator' && slice[idx].cell.value === '¬') {
-                negs++;
-                idx++;
-              }
-              if (idx >= slice.length || slice[idx].cell.kind !== 'prop') return null;
               const p = slice[idx].cell;
               idx++;
               let node = { type: 'atom', key: `${p.subjectKey}:${p.predicateKey}`, actualTruth: p.truth };
-              for (let i = 0; i < negs; i++) node = { type: 'not', child: node };
+              if (p.negatedCount === 1) {
+                node = { type: 'not', child: node };
+              }
               return node;
             }
 
-            const left = parseTerm();
-            if (!left) continue;
-            let ast = left;
-            let ok = true;
+            let ast = parseTerm();
             while (idx < slice.length) {
-              if (slice[idx].cell.kind !== 'operator' || slice[idx].cell.value !== '∨') {
-                ok = false;
-                break;
-              }
-              idx++;
+              idx++; // skip '∨'
               const right = parseTerm();
-              if (!right) {
-                ok = false;
-                break;
-              }
               ast = { type: 'bin', op: '∨', left: ast, right };
             }
 
-            if (ok && idx === slice.length) {
-              const evalResult = evaluateAST(ast);
-              matched = {
-                y,
-                startX: slice[0].x,
-                endX: slice[slice.length - 1].x,
-                tokens: slice,
-                evalResult
-              };
-              break;
-            }
+            const evalResult = evaluateAST(ast);
+            matched = {
+              y,
+              startX: slice[0].x,
+              endX: slice[slice.length - 1].x,
+              tokens: slice,
+              evalResult
+            };
+            break;
           }
 
           if (matched) {
             formulas.push(matched);
-            x = matched.endX + 1; // 消費した式の次のマスから引き続き同じ行を走査
+            x = matched.endX + 1;
           } else {
             x++;
           }
@@ -1078,7 +1074,6 @@
       // 世界ブロックの周囲8マス照合 ＆ 複合論理式消去時の8方向隣接帰結波及連鎖
       async function executeConsequenceCascade(worldCell, startChain = 1) {
         let chain = startChain;
-        // 第1波は世界ブロックの座標から周囲8マスを照合
         let frontier = [{ x: worldCell.x, y: worldCell.y, isWorldOrigin: true }];
         const alreadyCleared = new Set([`${worldCell.x},${worldCell.y}`]);
 
@@ -1099,8 +1094,6 @@
                 const rowFs = parseRowFormulas(ny);
                 const matched = rowFs.find(f => nx >= f.startX && nx <= f.endX);
                 if (matched && isFormulaClearable(matched)) {
-                  // 世界ブロック直後の第1波は単独の「真」命題も複合論理式もすべて消去。
-                  // 第2波以降は「複合論理式（トークン数2以上）」が消えた場合のみ周囲へ論理的帰結が波及する。
                   if (!sc.isWorldOrigin && matched.tokens.length < 2) continue;
 
                   const fKey = `${matched.y}:${matched.startX}-${matched.endX}`;
@@ -1389,7 +1382,8 @@
 
           const sLabel = t.subjects[block.subjectKey];
           const pLabel = t.predicates[block.predicateKey];
-          const [line1, line2] = t.propCard(sLabel, pLabel);
+          const [raw1, line2] = t.propCard(sLabel, pLabel);
+          const line1 = block.negatedCount === 1 ? `¬${raw1}` : raw1;
 
           targetCtx.fillStyle = textCol;
           targetCtx.textAlign = 'center';
@@ -1553,7 +1547,6 @@
           for (const c of getPieceCells(ghostPiece)) {
             if (c.y >= 0) {
               drawBlock(ctx, c.x, c.y, CELL, c.block, true);
-              // 世界ブロックのゴースト時は周囲8マス発動範囲ガイドを表示
               if (c.block.kind === 'world') {
                 ctx.save();
                 ctx.strokeStyle = 'rgba(30, 126, 62, 0.45)';
@@ -1675,11 +1668,13 @@
         const list = [];
         for (let y = 0; y < ROWS; y++) {
           for (const f of parseRowFormulas(y)) {
-            const text = f.tokens.map(tk =>
-              tk.cell.kind === 'prop'
-                ? `[${t.subjects[tk.cell.subjectKey]} ${t.predicates[tk.cell.predicateKey]}]`
-                : tk.cell.value
-            ).join(' ');
+            const text = f.tokens.map(tk => {
+              if (tk.cell.kind === 'prop') {
+                const negPrefix = tk.cell.negatedCount === 1 ? '¬' : '';
+                return `[${negPrefix}${t.subjects[tk.cell.subjectKey]} ${t.predicates[tk.cell.predicateKey]}]`;
+              }
+              return tk.cell.value;
+            }).join(' ');
             const tag = f.evalResult.isTautology ? '★TAUTOLOGY' : f.evalResult.actualTruth ? `[${t.truthLabels.true}]` : `[${t.truthLabels.false}]`;
             list.push(`${tag} ${text}`);
           }
