@@ -331,7 +331,7 @@
       <div class="stat-row"><span>SCORE</span><span class="stat-val" id="ui-score">0</span></div>
       <div class="stat-row"><span id="lbl-cleared">消去命題数</span><span class="stat-val" id="ui-cleared">0</span></div>
 
-      <h2 id="lbl-matrix-title">論理空間 (3×3: 真3 偽4 無意味2)</h2>
+      <h2 id="lbl-matrix-title">論理空間 (3×3: 真3 偽4 ナンセンス2)</h2>
       <div id="matrix-container"></div>
 
       <h2 id="lbl-rules-title">ルール要点</h2>
@@ -502,7 +502,7 @@
           lv: 'Proposition (LV)',
           cleared: 'Cleared Props',
           matrixTitle: 'Logical Space (3×3: T3 F4 N2)',
-          objHeader: 'Obj \ Prop',
+          objHeader: 'Obj \\ Prop',
           subjects: { apple: 'Apple', dog: 'Fido', three: '3' },
           predicates: { red: 'is red', big: 'is big', prime: 'is prime' },
           primeLines: ['is', 'prime'],
@@ -541,7 +541,7 @@
           lv: 'Satznummer (LV)',
           cleared: 'Gelöschte Sätze',
           matrixTitle: 'Logischer Raum (3×3: W3 F4 U2)',
-          objHeader: 'Geg. \ Eig.',
+          objHeader: 'Geg. \\ Eig.',
           subjects: { apple: 'Apfel', dog: 'Bello', three: '3' },
           predicates: { red: 'ist rot', big: 'ist groß', prime: 'ist prim' },
           primeLines: ['ist', 'prim'],
@@ -1078,7 +1078,6 @@
                 const cell = grid[ny][nx];
                 if (!cell) continue;
                 if (cell.kind === 'prop' && cell.status === 'false') {
-                  // 単独の「偽」命題が隣接している場合、式の一部でなければ壁としてスキップ
                   const rowFs = parseRowFormulas(ny);
                   const f = rowFs.find(item => nx >= item.startX && nx <= item.endX);
                   if (!f || !isFormulaClearable(f)) continue;
