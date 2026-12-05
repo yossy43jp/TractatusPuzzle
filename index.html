@@ -1170,7 +1170,7 @@
             }
             clearedCount += propTokens.length;
 
-            // 波及元セル(fromX, fromY)から被波及セル(toX, toY)への矢印を生成
+            // 波及元セル(fromX, fromY)から被波及セル(toX, toY)への矢印を生成（フェード余韻付き）
             stepArrows.push({
               fromX: entry.fromX,
               fromY: entry.fromY,
@@ -1178,6 +1178,8 @@
               toY: entry.toY,
               color: isTaut ? '#d97706' : '#059669',
               progress: 0,
+              alpha: 1.0,
+              fading: false,
               chain
             });
 
@@ -1192,8 +1194,8 @@
 
           if (waveCells.length === 0) break;
 
-          // 矢印が波及元から波及先へ順番に伸びるアニメーション
-          cascadeArrows = stepArrows;
+          // 既存のフェード中矢印を残しつつ、今回の波及ステップ矢印を追加
+          cascadeArrows.push(...stepArrows);
           highlightCells = waveCells.map(c => ({ ...c, color: hasTautology ? '#d97706' : '#1e7e3e' }));
 
           if (hasTautology) {
@@ -1207,85 +1209,54 @@
           }
           updateUI();
 
-          const arrowFrames = 10;
+          // 波及元から波及先へ順番に矢印を伸ばすアニメーション
+          const arrowFrames = 14;
           for (let frame = 1; frame <= arrowFrames; frame++) {
             const p = frame / arrowFrames;
-            cascadeArrows.forEach(a => { a.progress = p; });
-            await sleep(28);
+            stepArrows.forEach(a => { a.progress = p; });
+            await sleep(24);
           }
-          await sleep(110);
+          await sleep(160);
 
           for (const c of waveCells) {
             grid[c.y][c.x] = null;
           }
           highlightCells = [];
-          cascadeArrows = [];
+          // 消去後も矢印がすぐ消えず滑らかにフェードアウトするようフラグを立てる
+          stepArrows.forEach(a => { a.fading = true; });
           frontier = waveCells;
           chain++;
         }
       }
 
       async function resolveBoardSequentially() {
-        isAnimating = true;
-        let loopActive = true;
-        let cascadeChain = 1;
-
-        while (loopActive) {
-          loopActive = false;
-
-          // 1. 重力落下
-          if (applyGravity()) {
-            loopActive = true;
-            await sleep(110);
-          }
-
-          // 2. 縦合体（名+名 / ¬反転）
-          const merged = combineVerticalOnce();
-          if (merged.length > 0) {
-            highlightCells = merged.map(c => ({ ...c, color: '#2563eb' }));
-            spawnWaveParticles(merged, ['#3b82f6', '#93c5fd']);
-            await sleep(170);
-            highlightCells = [];
-            loopActive = true;
-            continue;
-          }
-
-          // 3. 哲学者ブロック (👓) 処理：周囲8マスのナンセンス命題と孤立演算子を一掃
-          let philFound = false;
-          for (let y = 0; y < ROWS; y++) {
-            for (let x = 0; x < COLS; x++) {
-              if (grid[y][x] && grid[y][x].kind === 'philosopher') {
-                philFound = true;
-                const targets = [{ x, y }];
-                const philArrows = [];
-                for (let dy = -1; dy <= 1; dy++) {
-                  for (let dx = -1; dx <= 1; dx++) {
-                    if (dx === 0 && dy === 0) continue;
-                    const nx = x + dx, ny = y + dy;
-                    if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) continue;
-                    const c = grid[ny][nx];
-                    if (!c) continue;
+// ... existing code ... -->
                     if (c.kind === 'prop' && c.status === 'nonsense') {
                       targets.push({ x: nx, y: ny });
-                      philArrows.push({ fromX: x, fromY: y, toX: nx, toY: ny, color: '#7c3aed', progress: 1, chain: 0 });
+                      philArrows.push({ fromX: x, fromY: y, toX: nx, toY: ny, color: '#7c3aed', progress: 0, alpha: 1.0, fading: false, chain: 0 });
                     } else if (c.kind === 'operator') {
                       const rowFs = parseRowFormulas(ny);
                       const inFormula = rowFs.some(f => nx >= f.startX && nx <= f.endX && f.tokens.length >= 2);
                       if (!inFormula) {
                         targets.push({ x: nx, y: ny });
-                        philArrows.push({ fromX: x, fromY: y, toX: nx, toY: ny, color: '#7c3aed', progress: 1, chain: 0 });
+                        philArrows.push({ fromX: x, fromY: y, toX: nx, toY: ny, color: '#7c3aed', progress: 0, alpha: 1.0, fading: false, chain: 0 });
                       }
                     }
                   }
                 }
                 highlightCells = targets.map(c => ({ ...c, color: '#7c3aed' }));
-                cascadeArrows = philArrows;
+                cascadeArrows.push(...philArrows);
                 spawnWaveParticles(targets, ['#a855f7', '#d8b4fe']);
                 SoundEngine.playPhilosopher();
-                await sleep(230);
+                for (let frame = 1; frame <= 10; frame++) {
+                  const p = frame / 10;
+                  philArrows.forEach(a => { a.progress = p; });
+                  await sleep(20);
+                }
+                await sleep(120);
                 for (const t of targets) grid[t.y][t.x] = null;
                 highlightCells = [];
-                cascadeArrows = [];
+                philArrows.forEach(a => { a.fading = true; });
                 if (targets.length > 1) {
                   const pts = (targets.length - 1) * 150;
                   score += pts;
@@ -1560,47 +1531,54 @@
         const y1 = (arrow.fromY + 0.5) * CELL;
         const targetX = (arrow.toX + 0.5) * CELL;
         const targetY = (arrow.toY + 0.5) * CELL;
-        const p = Math.max(0.05, Math.min(1, arrow.progress));
+        const p = Math.max(0.08, Math.min(1, arrow.progress));
 
         const x2 = x1 + (targetX - x1) * p;
         const y2 = y1 + (targetY - y1) * p;
         const angle = Math.atan2(targetY - y1, targetX - x1);
-        const headLen = Math.max(9, CELL * 0.24);
+        const headLen = Math.max(12, CELL * 0.30);
 
         targetCtx.save();
+        targetCtx.globalAlpha = Math.max(0, Math.min(1, arrow.alpha ?? 1));
+
+        // 視認性を高める白の太い外枠グロー
         targetCtx.strokeStyle = '#ffffff';
-        targetCtx.lineWidth = 6;
+        targetCtx.lineWidth = 8;
         targetCtx.lineCap = 'round';
         targetCtx.beginPath();
         targetCtx.moveTo(x1, y1);
         targetCtx.lineTo(x2, y2);
         targetCtx.stroke();
 
+        // メインシャフト
         targetCtx.strokeStyle = arrow.color;
         targetCtx.fillStyle = arrow.color;
-        targetCtx.lineWidth = 3.5;
+        targetCtx.lineWidth = 4.5;
         targetCtx.beginPath();
         targetCtx.moveTo(x1, y1);
         targetCtx.lineTo(x2, y2);
         targetCtx.stroke();
 
-        // 起点ドット
+        // 波及元起点ドット
         targetCtx.beginPath();
-        targetCtx.arc(x1, y1, 4, 0, Math.PI * 2);
+        targetCtx.arc(x1, y1, 5, 0, Math.PI * 2);
         targetCtx.fill();
 
-        // 矢頭（アローヘッド）
+        // 白縁取り付きの大きな矢頭（アローヘッド）
         targetCtx.beginPath();
         targetCtx.moveTo(x2, y2);
         targetCtx.lineTo(
-          x2 - headLen * Math.cos(angle - Math.PI / 6),
-          y2 - headLen * Math.sin(angle - Math.PI / 6)
+          x2 - headLen * Math.cos(angle - Math.PI / 5),
+          y2 - headLen * Math.sin(angle - Math.PI / 5)
         );
         targetCtx.lineTo(
-          x2 - headLen * Math.cos(angle + Math.PI / 6),
-          y2 - headLen * Math.sin(angle + Math.PI / 6)
+          x2 - headLen * Math.cos(angle + Math.PI / 5),
+          y2 - headLen * Math.sin(angle + Math.PI / 5)
         );
         targetCtx.closePath();
+        targetCtx.strokeStyle = '#ffffff';
+        targetCtx.lineWidth = 2.5;
+        targetCtx.stroke();
         targetCtx.fill();
         targetCtx.restore();
       }
@@ -1669,16 +1647,16 @@
           ctx.fillStyle = hc.color;
           ctx.globalAlpha = 0.28;
           ctx.fillRect(hc.x * CELL + 2, hc.y * CELL + 2, CELL - 4, CELL - 4);
-          ctx.globalAlpha = 1.0;
-          ctx.strokeStyle = hc.color;
-          ctx.lineWidth = 3.5;
-          ctx.strokeRect(hc.x * CELL + 2, hc.y * CELL + 2, CELL - 4, CELL - 4);
-          ctx.restore();
-        }
-
-        // 連鎖波及の方向を示す矢印を描画
-        for (const arrow of cascadeArrows) {
+        // 連鎖波及の方向を示す矢印を描画（フェードアウト残像対応）
+        for (let i = cascadeArrows.length - 1; i >= 0; i--) {
+          const arrow = cascadeArrows[i];
           drawArrow(ctx, arrow);
+          if (arrow.fading) {
+            arrow.alpha -= 0.035;
+            if (arrow.alpha <= 0) {
+              cascadeArrows.splice(i, 1);
+            }
+          }
         }
 
         if (activePiece && !isGameOver && !isAnimating) {
