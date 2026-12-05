@@ -6,6 +6,7 @@
   <title>TRACTATUS LOGICO-PUZZLICUS</title>
   <meta name="author" content="yossy43jp" />
   <link rel="license" href="https://creativecommons.org/licenses/by/4.0/" />
+  <link rel="icon" href="data:," />
   <style>
     :root {
       --bg: #f6f5f0;
@@ -583,7 +584,8 @@
       ];
 
       let lang = 'ja';
-      let grid = [];
+      // 初回ロード時から8x12の空配列として初期化（TypeError防止）
+      let grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
       let activePiece = null;
       let nextQueue = [];
       let holdPiece = null;
@@ -729,12 +731,10 @@
       function rollStandardBlock(excludeWorld = false) {
         const r = Math.random();
         if (excludeWorld) {
-          // 演算子 52%, 対象 24%, 性質 24%
           if (r < 0.24) return { kind: 'subject', key: SUBJECT_KEYS[Math.floor(Math.random() * 3)] };
           if (r < 0.48) return { kind: 'predicate', key: PREDICATE_KEYS[Math.floor(Math.random() * 3)] };
           return { kind: 'operator', value: OPERATORS[Math.floor(Math.random() * 2)] };
         }
-        // 世界 14%, 演算子 46%, 対象 20%, 性質 20%
         if (r < 0.20) return { kind: 'subject', key: SUBJECT_KEYS[Math.floor(Math.random() * 3)] };
         if (r < 0.40) return { kind: 'predicate', key: PREDICATE_KEYS[Math.floor(Math.random() * 3)] };
         if (r < 0.86) return { kind: 'operator', value: OPERATORS[Math.floor(Math.random() * 2)] };
@@ -745,12 +745,10 @@
         spawnCounter++;
         let axis, sub;
 
-        // 8回に1回周期で哲学者ブロック確定出現
         if (spawnCounter % 8 === 0) {
           axis = { kind: 'philosopher', value: 'PHILOSOPHER' };
           sub = rollStandardBlock(true);
         } else if (Math.random() < 0.46) {
-          // ものと性質のセット出現率を強化
           const s = { kind: 'subject', key: SUBJECT_KEYS[Math.floor(Math.random() * 3)] };
           const p = { kind: 'predicate', key: PREDICATE_KEYS[Math.floor(Math.random() * 3)] };
           if (Math.random() < 0.5) { axis = s; sub = p; }
@@ -758,7 +756,6 @@
         } else {
           axis = rollStandardBlock(false);
           sub = rollStandardBlock(axis.kind === 'world');
-          // 演算子同士のペアは禁止
           if (axis.kind === 'operator' && sub.kind === 'operator') {
             sub = Math.random() < 0.5
               ? { kind: 'subject', key: SUBJECT_KEYS[Math.floor(Math.random() * 3)] }
@@ -766,7 +763,6 @@
           }
         }
 
-        // 世界ブロック 5手天井保証
         const hasWorld = axis.kind === 'world' || sub.kind === 'world';
         if (!hasWorld) {
           handsSinceWorld++;
@@ -787,12 +783,11 @@
         };
       }
 
-      // 下のブロック(axis)を固定軸とした時計回り（右回転）
       function getSubOffset(dir) {
-        if (dir === 0) return { dx: 0, dy: -1 }; // 上
-        if (dir === 1) return { dx: 1, dy: 0 };  // 右
-        if (dir === 2) return { dx: 0, dy: 1 };  // 下
-        return { dx: -1, dy: 0 };                // 左
+        if (dir === 0) return { dx: 0, dy: -1 };
+        if (dir === 1) return { dx: 1, dy: 0 };
+        if (dir === 2) return { dx: 0, dy: 1 };
+        return { dx: -1, dy: 0 };
       }
 
       function getPieceCells(piece) {
@@ -887,7 +882,6 @@
         return moved;
       }
 
-      // 縦方向の合体（名+名 → 命題、¬+有意味命題 → 真理値反転）
       function combineVerticalOnce() {
         let merged = [];
         for (let x = 0; x < COLS; x++) {
@@ -896,7 +890,6 @@
             const top = grid[y - 1][x];
             if (!bottom || !top) continue;
 
-            // 1. 名(ものと性質)の上下合体
             let sKey = null, pKey = null;
             if (bottom.kind === 'subject' && top.kind === 'predicate') {
               sKey = bottom.key; pKey = top.key;
@@ -918,7 +911,6 @@
               break;
             }
 
-            // 2. ¬ と有意味命題（真・偽）の上下双方向合体による反転
             let propCell = null;
             if (top.kind === 'operator' && top.value === '¬' && bottom.kind === 'prop' && bottom.status !== 'nonsense') {
               propCell = { ...bottom };
@@ -939,8 +931,8 @@
         return merged;
       }
 
-      // 横方向論理式パーサ (¬ > ∨)
       function parseRowFormulas(y) {
+        if (!grid[y]) return [];
         const formulas = [];
         let x = 0;
         while (x < COLS) {
@@ -1058,7 +1050,6 @@
         }
       }
 
-      // 8方向隣接波及連鎖
       async function executeConsequenceCascade(seedCells, startChain = 1) {
         let chain = startChain;
         let frontier = [...seedCells];
@@ -1149,13 +1140,11 @@
         while (loopActive) {
           loopActive = false;
 
-          // 1. 重力落下
           if (applyGravity()) {
             loopActive = true;
             await sleep(110);
           }
 
-          // 2. 縦合体（名+名 / ¬反転）
           const merged = combineVerticalOnce();
           if (merged.length > 0) {
             highlightCells = merged.map(c => ({ ...c, color: '#2563eb' }));
@@ -1165,7 +1154,6 @@
             continue;
           }
 
-          // 3. 哲学者ブロック (👓) 処理：周囲8マスのナンセンス命題と孤立演算子を一掃
           let philFound = false;
           for (let y = 0; y < ROWS; y++) {
             for (let x = 0; x < COLS; x++) {
@@ -1206,7 +1194,6 @@
           }
           if (philFound) continue;
 
-          // 4. 世界ブロック (🍎🐕3️⃣) 処理：周囲8マス照合＋8方向隣接波及連鎖＋常時消滅
           let worldFound = false;
           for (let y = 0; y < ROWS; y++) {
             for (let x = 0; x < COLS; x++) {
@@ -1231,7 +1218,6 @@
         updateUI();
       }
 
-      // --- 操作系 ---
       function moveHorizontal(dx) {
         if (!isStarted || isPaused || isGameOver || isAnimating || !activePiece) return;
         if (isValidPosition(activePiece, activePiece.x + dx, activePiece.y, activePiece.dir)) {
@@ -1342,7 +1328,6 @@
         }
       }
 
-      // --- 描画処理 ---
       function drawBlock(targetCtx, x, y, size, block, isGhost = false) {
         const px = x * size;
         const py = y * size;
@@ -1482,7 +1467,6 @@
 
         ctx.clearRect(0, 0, boardCanvas.width, boardCanvas.height);
 
-        // グリッド線
         ctx.strokeStyle = '#e4e2da';
         ctx.lineWidth = 1;
         for (let x = 1; x < COLS; x++) {
@@ -1498,14 +1482,12 @@
           ctx.stroke();
         }
 
-        // 盤面ブロック
         for (let y = 0; y < ROWS; y++) {
           for (let x = 0; x < COLS; x++) {
             if (grid[y][x]) drawBlock(ctx, x, y, CELL, grid[y][x]);
           }
         }
 
-        // 横方向論理式ハイライト枠
         for (let y = 0; y < ROWS; y++) {
           for (const f of parseRowFormulas(y)) {
             if (f.tokens.length >= 2) {
@@ -1524,7 +1506,6 @@
           }
         }
 
-        // 発光セル
         for (const hc of highlightCells) {
           ctx.save();
           ctx.strokeStyle = hc.color;
@@ -1533,7 +1514,6 @@
           ctx.restore();
         }
 
-        // 操作中ピースとゴースト
         if (activePiece && !isGameOver && !isAnimating) {
           let ghostY = activePiece.y;
           while (isValidPosition(activePiece, activePiece.x, ghostY + 1, activePiece.dir)) ghostY++;
@@ -1546,7 +1526,6 @@
           }
         }
 
-        // パーティクル
         for (let i = particles.length - 1; i >= 0; i--) {
           const p = particles[i];
           p.x += p.vx;
@@ -1557,7 +1536,6 @@
           if (p.life <= 0) particles.splice(i, 1);
         }
 
-        // フラッシュ演出
         if (flashAlpha > 0) {
           ctx.fillStyle = flashColor;
           ctx.globalAlpha = flashAlpha;
@@ -1679,7 +1657,6 @@
         requestAnimationFrame(loop);
       }
 
-      // --- イベントバインド ---
       window.addEventListener('resize', resizeBoard);
 
       window.addEventListener('keydown', (e) => {
@@ -1701,7 +1678,6 @@
         }
       });
 
-      // 言語切替
       document.querySelectorAll('.lang-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           lang = btn.dataset.lang;
@@ -1712,7 +1688,6 @@
         });
       });
 
-      // サウンド切替
       document.getElementById('btn-bgm').addEventListener('click', (e) => {
         SoundEngine.unlock();
         SoundEngine.bgmOn = !SoundEngine.bgmOn;
@@ -1731,7 +1706,6 @@
         e.target.textContent = `音:${next ? 'ON' : 'OFF'}`;
       });
 
-      // ボタン類
       document.getElementById('btn-restart').addEventListener('click', initGame);
       document.getElementById('btn-pause').addEventListener('click', togglePause);
       document.getElementById('m-btn-pause').addEventListener('click', togglePause);
@@ -1750,13 +1724,11 @@
         }
       });
 
-      // モバイルモーダル
       const modal = document.getElementById('matrix-modal');
       document.getElementById('m-btn-matrix').addEventListener('click', () => modal.classList.remove('hidden'));
       document.getElementById('modal-close').addEventListener('click', () => modal.classList.add('hidden'));
       document.getElementById('modal-restart').addEventListener('click', () => { modal.classList.add('hidden'); initGame(); });
 
-      // モバイル仮想パッド（長押しリピート対応）
       function bindRepeat(btnId, fn) {
         const el = document.getElementById(btnId);
         let timer = null;
@@ -1780,7 +1752,6 @@
       document.getElementById('pad-cw').addEventListener('click', () => { SoundEngine.unlock(); rotatePiece(1); });
       document.getElementById('pad-ccw').addEventListener('click', () => { SoundEngine.unlock(); rotatePiece(-1); });
 
-      // 盤面タッチ／スワイプ操作
       let touchStartX = 0, touchStartY = 0, touchMoved = false;
       boardCanvas.addEventListener('pointerdown', (e) => {
         SoundEngine.unlock();
