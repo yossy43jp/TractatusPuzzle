@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>TRACTATUS LOGICO-PUZZLICUS</title>
   <meta name="author" content="yossy43jp" />
+  <meta name="description" content="A falling-block logic puzzle game inspired by Ludwig Wittgenstein's Tractatus Logico-Philosophicus." />
   <link rel="license" href="https://creativecommons.org/licenses/by/4.0/" />
   <link rel="icon" href="data:," />
   <style>
@@ -114,9 +115,9 @@
       background: #efede6;
     }
 
-    .m-true { background: var(--true-bg); color: var(--true-text); font-weight: bold; }
-    .m-false { background: var(--false-bg); color: var(--false-text); }
-    .m-none { background: var(--none-bg); color: var(--none-text); font-weight: bold; }
+    .cell-true { background: var(--true-bg); color: var(--true-text); font-weight: bold; }
+    .cell-false { background: var(--false-bg); color: var(--false-text); }
+    .cell-nonsense { background: var(--none-bg); color: var(--none-text); font-weight: bold; }
 
     .board-wrap {
       position: relative;
@@ -317,7 +318,7 @@
 </head>
 <body>
   <div class="app">
-    <!-- 左パネル (PC) -->
+    <!-- Left Panel (Desktop) -->
     <div class="panel desktop-panel">
       <h1>TRACTATUS PUZZLE</h1>
       <div class="sub-title" id="ui-subtitle">1.13 論理空間のなかの諸事実が世界である</div>
@@ -359,7 +360,7 @@
       </div>
     </div>
 
-    <!-- モバイル上部HUD -->
+    <!-- Mobile Top HUD -->
     <div class="mobile-hud">
       <div class="m-stats">
         <div>LV: <b id="m-lv">1.0</b></div>
@@ -385,7 +386,7 @@
       </div>
     </div>
 
-    <!-- 中央盤面 -->
+    <!-- Center Board -->
     <div class="board-wrap">
       <canvas id="board" width="384" height="576"></canvas>
       <div class="formula-bar">
@@ -400,7 +401,7 @@
       </div>
     </div>
 
-    <!-- モバイル下部コントローラ (← ↓ → drop 右回転 左回転) -->
+    <!-- Mobile Bottom Controller (← ↓ → drop 右回転 左回転) -->
     <div class="mobile-pad">
       <button id="pad-left" class="secondary">←</button>
       <button id="pad-down" class="secondary">↓</button>
@@ -410,7 +411,7 @@
       <button id="pad-ccw" class="secondary">左回転</button>
     </div>
 
-    <!-- 右パネル (PC) -->
+    <!-- Right Panel (Desktop) -->
     <div class="panel desktop-panel">
       <div class="mini-boxes">
         <div class="mini-box">
@@ -435,7 +436,7 @@
     </div>
   </div>
 
-  <!-- モバイル用 論理空間モーダル -->
+  <!-- Mobile Matrix Modal -->
   <div id="matrix-modal" class="modal hidden">
     <div class="modal-card">
       <h2 style="margin-top:0;">論理空間マトリクス (3×3)</h2>
@@ -455,6 +456,7 @@
 
   <script>
     (() => {
+      // Board dimensions: 8 columns x 12 rows
       const COLS = 8;
       const ROWS = 12;
       let CELL = 48;
@@ -463,7 +465,7 @@
       const PREDICATE_KEYS = ['red', 'big', 'prime'];
       const OPERATORS = ['¬', '∨'];
 
-      // 3x3 論理空間マトリクス (真3 : 偽4 : ナンセンス2)
+      // 3x3 Logical Space Matrix (True 3 : False 4 : Nonsense 2)
       const LOGICAL_SPACE = {
         apple: { red: 'true',     big: 'false',    prime: 'nonsense' },
         dog:   { red: 'false',    big: 'true',     prime: 'nonsense' },
@@ -598,6 +600,7 @@
         '3.0', '3.14', '3.203', '4.0', '4.21', '4.46', '5.0', '5.1', '6.0', '6.54', '7.0'
       ];
 
+      // Core game state
       let lang = 'ja';
       let grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
       let activePiece = null;
@@ -616,7 +619,7 @@
       let spawnCounter = 0;
       let handsSinceWorld = 0;
 
-      // エフェクト状態
+      // Visual effect state
       let highlightCells = [];
       let cascadeArrows = [];
       let flashAlpha = 0;
@@ -625,7 +628,7 @@
       let particles = [];
       let floatingLabels = [];
 
-      // --- Web Audio API サウンドエンジン ---
+      // Web Audio API procedural sound engine
       const SoundEngine = {
         ctx: null,
         bgmOn: true,
@@ -681,12 +684,13 @@
         },
         playChain(chain) {
           const scale = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50];
-          const f = scale[Math.min(scale.length - 1, chain - 1)];
+          const f = scale[Math.min(scale.length - 1, Math.max(0, chain - 1))];
           this.playTone(f, 0.18, 'sine', 0.14);
         },
         playTautology() {
+          // Ascending fanfare chord
           const chord = [523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98];
-          chord.forEach((f, i) => this.playTone(f, 0.30, 'sine', 0.13, i * 0.045));
+          chord.forEach((f, i) => this.playTone(f, 0.32, 'sine', 0.13, i * 0.045));
         },
         playPhilosopher() {
           this.playTone(620, 0.12, 'sine', 0.09);
@@ -749,14 +753,14 @@
         for (const c of cells) {
           const cx = (c.x + 0.5) * CELL;
           const cy = (c.y + 0.5) * CELL;
-          for (let i = 0; i < 12; i++) {
-            const ang = (Math.PI * 2 * i) / 12 + Math.random() * 0.3;
-            const spd = 1.6 + Math.random() * 3.4;
+          for (let i = 0; i < 14; i++) {
+            const ang = (Math.PI * 2 * i) / 14 + Math.random() * 0.3;
+            const spd = 1.6 + Math.random() * 3.6;
             particles.push({
               x: cx, y: cy,
               vx: Math.cos(ang) * spd,
               vy: Math.sin(ang) * spd,
-              life: 26,
+              life: 28,
               color: palette[i % palette.length]
             });
           }
@@ -777,12 +781,17 @@
         });
       }
 
-      // --- ツモ生成（ものと性質セット強化・演算子強化・世界5手天井・哲学者8回周期） ---
+      // Piece generation:
+      // - No operator+operator pairs
+      // - Boosted object+property pairs (~46%)
+      // - Boosted operators (~46% share among standard rolls)
+      // - World block (~14% + 5-turn ceiling guarantee)
+      // - Philosopher block guaranteed every 8th piece
       function rollStandardBlock(excludeWorld = false) {
         const r = Math.random();
         if (excludeWorld) {
-          if (r < 0.24) return { kind: 'subject', key: SUBJECT_KEYS[Math.floor(Math.random() * 3)] };
-          if (r < 0.48) return { kind: 'predicate', key: PREDICATE_KEYS[Math.floor(Math.random() * 3)] };
+          if (r < 0.27) return { kind: 'subject', key: SUBJECT_KEYS[Math.floor(Math.random() * 3)] };
+          if (r < 0.54) return { kind: 'predicate', key: PREDICATE_KEYS[Math.floor(Math.random() * 3)] };
           return { kind: 'operator', value: OPERATORS[Math.floor(Math.random() * 2)] };
         }
         if (r < 0.20) return { kind: 'subject', key: SUBJECT_KEYS[Math.floor(Math.random() * 3)] };
@@ -934,6 +943,7 @@
         return moved;
       }
 
+      // Bidirectional vertical compression & vertical negation flip
       function combineVerticalOnce() {
         let merged = [];
         for (let x = 0; x < COLS; x++) {
@@ -942,7 +952,7 @@
             const top = grid[y - 1][x];
             if (!bottom || !top) continue;
 
-            // 1. 名(ものと性質)の上下合体
+            // 1. Subject + Predicate vertical compression onto bottom cell
             let sKey = null, pKey = null;
             if (bottom.kind === 'subject' && top.kind === 'predicate') {
               sKey = bottom.key; pKey = top.key;
@@ -956,7 +966,8 @@
                 subjectKey: sKey,
                 predicateKey: pKey,
                 status: status,
-                truth: status === 'true'
+                truth: status === 'true',
+                negatedCount: 0
               };
               grid[y - 1][x] = null;
               SoundEngine.playMerge(status);
@@ -964,7 +975,7 @@
               break;
             }
 
-            // 2. ¬ と有意味命題（真・偽）の上下双方向合体による反転（縦方向のみ有効）
+            // 2. Vertical adjacency between ¬ and a meaningful proposition (true/false) flips truth value
             let propCell = null;
             if (top.kind === 'operator' && top.value === '¬' && bottom.kind === 'prop' && bottom.status !== 'nonsense') {
               propCell = { ...bottom };
@@ -986,7 +997,7 @@
         return merged;
       }
 
-      // 横方向論理式パーサ（∨ のみ評価。横並びの ¬ は作用させず不発とする）
+      // Horizontal formula parser (left-to-right disjunction ∨ and tautology detection)
       function parseRowFormulas(y) {
         if (!grid[y]) return [];
         const formulas = [];
@@ -1089,7 +1100,11 @@
           keys.forEach((k, i) => { env[k] = Boolean((mask >> i) & 1); });
           if (!evalNode(ast, env)) { allTrue = false; break; }
         }
-        return { isTautology: allTrue && keys.length >= 1 && ast.type !== 'atom', actualTruth, propCount: keys.length };
+        return {
+          isTautology: allTrue && keys.length >= 1 && ast.type !== 'atom',
+          actualTruth,
+          propCount: keys.length
+        };
       }
 
       function isFormulaClearable(f) {
@@ -1109,7 +1124,7 @@
         spawnFloatingLabel(cells, `★ TAUTOLOGY +${pts}!`, '#b45309');
       }
 
-      // 世界ブロックの周囲8マス照合 ＆ 8方向隣接波及連鎖（波及方向を示す矢印アニメーション付き）
+      // World block 8-cell check & 8-way cascade with sequential arrows
       async function executeConsequenceCascade(worldCell, startChain = 1) {
         let chain = startChain;
         let frontier = [{ x: worldCell.x, y: worldCell.y }];
@@ -1237,13 +1252,13 @@
         while (loopActive) {
           loopActive = false;
 
-          // 1. 重力落下
+          // Step 1: Gravity
           if (applyGravity()) {
             loopActive = true;
             await sleep(110);
           }
 
-          // 2. 縦合体（名+名 / ¬反転）
+          // Step 2: Vertical compression & negation flip
           const merged = combineVerticalOnce();
           if (merged.length > 0) {
             highlightCells = merged.map(c => ({ ...c, color: '#2563eb' }));
@@ -1254,7 +1269,7 @@
             continue;
           }
 
-          // 3. 哲学者ブロック (👓) 処理：周囲8マスのナンセンス命題と孤立演算子を一掃
+          // Step 3: Philosopher block (👓) clears 8-cell nonsense & isolated operators
           let philFound = false;
           for (let y = 0; y < ROWS; y++) {
             for (let x = 0; x < COLS; x++) {
@@ -1308,7 +1323,7 @@
           }
           if (philFound) continue;
 
-          // 4. 世界ブロック (🍎🐕3️⃣) 処理：周囲8マス照合＋8方向矢印波及連鎖＋常時消滅
+          // Step 4: World block (🍎🐕3️⃣) always disappears & triggers 8-cell check + 8-way cascade
           let worldFound = false;
           for (let y = 0; y < ROWS; y++) {
             for (let x = 0; x < COLS; x++) {
@@ -1600,7 +1615,7 @@
         targetCtx.save();
         targetCtx.globalAlpha = Math.max(0, Math.min(1, arrow.alpha ?? 1));
 
-        // 視認性を高める白の太い外枠グロー
+        // White outline glow for visibility
         targetCtx.strokeStyle = '#ffffff';
         targetCtx.lineWidth = 8;
         targetCtx.lineCap = 'round';
@@ -1609,7 +1624,7 @@
         targetCtx.lineTo(x2, y2);
         targetCtx.stroke();
 
-        // メインシャフト
+        // Colored arrow shaft
         targetCtx.strokeStyle = arrow.color || '#059669';
         targetCtx.fillStyle = arrow.color || '#059669';
         targetCtx.lineWidth = 4.5;
@@ -1618,12 +1633,12 @@
         targetCtx.lineTo(x2, y2);
         targetCtx.stroke();
 
-        // 波及元起点ドット
+        // Source origin marker
         targetCtx.beginPath();
         targetCtx.arc(x1, y1, 5, 0, Math.PI * 2);
         targetCtx.fill();
 
-        // 白縁取り付きの大きな矢頭（アローヘッド）
+        // Directional arrowhead with white border
         targetCtx.beginPath();
         targetCtx.moveTo(x2, y2);
         targetCtx.lineTo(
@@ -1663,7 +1678,7 @@
 
         ctx.clearRect(0, 0, boardCanvas.width, boardCanvas.height);
 
-        // グリッド線
+        // Grid lines
         ctx.strokeStyle = '#e4e2da';
         ctx.lineWidth = 1;
         for (let x = 1; x < COLS; x++) {
@@ -1679,14 +1694,14 @@
           ctx.stroke();
         }
 
-        // 盤面ブロック
+        // Fixed blocks
         for (let y = 0; y < ROWS; y++) {
           for (let x = 0; x < COLS; x++) {
             if (grid[y][x]) drawBlock(ctx, x, y, CELL, grid[y][x]);
           }
         }
 
-        // 横方向論理式ハイライト枠
+        // Horizontal formula highlight outlines
         for (let y = 0; y < ROWS; y++) {
           for (const f of parseRowFormulas(y)) {
             if (f.tokens.length >= 2) {
@@ -1705,7 +1720,7 @@
           }
         }
 
-        // 発光セル
+        // Highlighted cells
         for (const hc of highlightCells) {
           ctx.save();
           ctx.fillStyle = hc.color;
@@ -1718,7 +1733,7 @@
           ctx.restore();
         }
 
-        // 連鎖波及の方向を示す矢印を描画（フェードアウト残像対応）
+        // Sequential propagation arrows with fade-out
         for (let i = cascadeArrows.length - 1; i >= 0; i--) {
           const arrow = cascadeArrows[i];
           drawArrow(ctx, arrow);
@@ -1730,7 +1745,7 @@
           }
         }
 
-        // 操作中ピースとゴースト
+        // Active piece & ghost
         if (activePiece && !isGameOver && !isAnimating) {
           let ghostY = activePiece.y;
           while (isValidPosition(activePiece, activePiece.x, ghostY + 1, activePiece.dir)) ghostY++;
@@ -1757,7 +1772,7 @@
           }
         }
 
-        // パーティクル
+        // Radial particles
         for (let i = particles.length - 1; i >= 0; i--) {
           const p = particles[i];
           p.x += p.vx;
@@ -1768,7 +1783,7 @@
           if (p.life <= 0) particles.splice(i, 1);
         }
 
-        // 浮遊スコアラベル
+        // Floating score popups
         for (let i = floatingLabels.length - 1; i >= 0; i--) {
           const fl = floatingLabels[i];
           fl.y += fl.vy;
@@ -1786,7 +1801,7 @@
           if (fl.life <= 0) floatingLabels.splice(i, 1);
         }
 
-        // フラッシュ演出
+        // Gold/rainbow flash overlay
         if (flashAlpha > 0) {
           ctx.fillStyle = flashColor;
           ctx.globalAlpha = flashAlpha;
@@ -1978,6 +1993,7 @@
       onClick('btn-speed', toggleSpeed);
       onClick('modal-speed', toggleSpeed);
 
+      // DEV verification buttons
       onClick('dev-world', () => {
         if (!isStarted) { isStarted = true; SoundEngine.startBgm(); initGame(); }
         if (nextQueue[0]) nextQueue[0].axis = { kind: 'world', value: 'WORLD' };
@@ -1992,15 +2008,15 @@
       });
       onClick('dev-chain', () => {
         if (!isStarted) { isStarted = true; SoundEngine.startBgm(); initGame(); }
-        grid[ROWS - 1][2] = { kind: 'prop', subjectKey: 'apple', predicateKey: 'red', status: 'true', truth: true };
-        grid[ROWS - 2][3] = { kind: 'prop', subjectKey: 'dog', predicateKey: 'big', status: 'true', truth: true };
-        grid[ROWS - 3][4] = { kind: 'prop', subjectKey: 'three', predicateKey: 'prime', status: 'true', truth: true };
+        grid[ROWS - 1][2] = { kind: 'prop', subjectKey: 'apple', predicateKey: 'red', status: 'true', truth: true, negatedCount: 0 };
+        grid[ROWS - 2][3] = { kind: 'prop', subjectKey: 'dog', predicateKey: 'big', status: 'true', truth: true, negatedCount: 0 };
+        grid[ROWS - 3][4] = { kind: 'prop', subjectKey: 'three', predicateKey: 'prime', status: 'true', truth: true, negatedCount: 0 };
         updateUI();
         addLog('DEV: 盤面に斜め8方向真連鎖テスト配置');
       });
       onClick('dev-taut', () => {
         if (!isStarted) { isStarted = true; SoundEngine.startBgm(); initGame(); }
-        grid[ROWS - 1][2] = { kind: 'prop', subjectKey: 'apple', predicateKey: 'red', status: 'true', truth: true };
+        grid[ROWS - 1][2] = { kind: 'prop', subjectKey: 'apple', predicateKey: 'red', status: 'true', truth: true, negatedCount: 0 };
         grid[ROWS - 1][3] = { kind: 'operator', value: '∨' };
         grid[ROWS - 1][4] = { kind: 'prop', subjectKey: 'apple', predicateKey: 'red', status: 'false', truth: false, negatedCount: 1 };
         updateUI();
