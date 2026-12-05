@@ -15,9 +15,9 @@ A falling-block puzzle game inspired by Ludwig Wittgenstein's *Tractatus Logico-
 
 ## 概要 / Overview / Überblick
 
-- **🇯🇵 日本語:** 「名（ものと性質）」を縦に重ねて要素命題（真・偽・ナンセンス）を作り、否定（`¬`）や選言（`∨`）と組み合わせて、**世界ブロック（🍎🐕3️⃣）**で8方向隣接波及の論理的帰結連鎖を発火させましょう。トートロジー（`p ∨ ¬p` 等）を成立させると高得点ボーナスが獲得できます。
-- **🇺🇸 English:** Combine *Names* (Objects & Properties) vertically to form elementary propositions (True, False, or Nonsense), build formulas with `¬` and `∨`, and trigger 8-directional cascading logical consequences using the **World block (🍎🐕3️⃣)**. Tautologies (such as `p ∨ ¬p`) grant massive bonus points.
-- **🇩🇪 Deutsch:** Kombiniere *Namen* (Gegenstände & Eigenschaften) vertikal zu Elementarsätzen (Wahr, Falsch oder Unsinn), bilde Formeln mit `¬` und `∨` und löse mit dem **Welt-Block (🍎🐕3️⃣)** logische Kettenreaktionen in alle 8 Richtungen aus. Tautologien (wie `p ∨ ¬p`) bringen hohe Bonuspunkte.
+- **🇯🇵 日本語:** 「名（ものと性質）」を縦に重ねて要素命題（真・偽・ナンセンス）を作り、縦方向の否定（`¬`）反転や横方向の選言（`∨`）と組み合わせて、**世界ブロック（🍎🐕3️⃣）**で周囲8マスの照合および8方向波及連鎖を発火させましょう。トートロジー（`p ∨ ¬p` 等）を成立させると豪華演出と高得点ボーナスが獲得できます。
+- **🇺🇸 English:** Combine *Names* (Objects & Properties) vertically to form elementary propositions (True, False, or Nonsense), flip truth values vertically with `¬` or connect formulas horizontally with `∨`, and trigger 8-cell verification & 8-directional cascading waves using the **World block (🍎🐕3️⃣)**. Tautologies (such as `p ∨ ¬p`) grant massive bonus points.
+- **🇩🇪 Deutsch:** Kombiniere *Namen* (Gegenstände & Eigenschaften) vertikal zu Elementarsätzen (Wahr, Falsch oder Unsinn), kehre Wahrheitswerte vertikal mit `¬` um oder verbinde Formeln horizontal mit `∨`, und löse mit dem **Welt-Block (🍎🐕3️⃣)** Kettenreaktionen in alle 8 Richtungen aus. Tautologien (wie `p ∨ ¬p`) bringen hohe Bonuspunkte.
 
 ---
 
@@ -26,11 +26,11 @@ A falling-block puzzle game inspired by Ludwig Wittgenstein's *Tractatus Logico-
 - **3×3 論理空間マトリクス / Logical Space Matrix (True 3 : False 4 : Nonsense 2)**
   - **対象 / Objects:** 🍎 リンゴ (Apple / Apfel), 🐕 ポチ (Fido / Bello), 3️⃣ 3
   - **性質 / Properties:** 赤い (is red / ist rot), 大きい (is big / ist groß), 素数である (is prime / ist prim)
-- **縦圧縮＆`¬`反転合体 / Vertical Compression & `¬` Negation Flip**
+- **縦圧縮＆縦`¬`反転合体 / Vertical Compression & Vertical `¬` Negation Flip**
   - 名（ものと性質）が上下に隣接すると1マスの命題カードに合体します。
-  - 否定演算子（`¬`）と有意味な命題（真・偽）が上下に隣接すると合体し、真理値と色が反転します。
+  - 否定演算子（`¬`）と有意味な命題（真・偽）が上下に隣接すると合体し、真理値と色が反転します（横並びの `¬` は不発）。
 - **特殊ブロック / Special Blocks**
-  - **🌍 世界ブロック / World (`🍎🐕3️⃣`):** 周囲8マスの「真」または「トートロジー（`p ∨ ¬p` 等）」の論理式を照合・消去し、消えたブロックの**周囲8方向**に隣接する別の真式へ連鎖波及します（単独の「偽」命題は壁として残留）。
+  - **🌍 世界ブロック / World (`🍎🐕3️⃣`):** 周囲8マスの「真」または横方向の選言（`∨`）・トートロジー（`p ∨ ¬p` 等）の論理式を照合・消去し、消去されたブロックの**周囲8方向**に隣接する別の真式・トートロジーへ段階的に連鎖波及します（単独の「偽」命題は壁として残留・世界ブロック自体は常時消滅）。
   - **👓 哲学者ブロック / Philosopher:** 8手周期で出現し、周囲8マスの「ナンセンス命題」と「孤立した論理演算子（`¬` `∨`）」を一掃します。
 - **日・英・独 3言語対応 / Multilingual (`JP` / `EN` / `DE`)**
   - 画面右上の言語ボタンから、盤面上のブロック（犬名：ポチ / Fido / Bello 等）を含めてリアルタイムに切り替え可能です。
